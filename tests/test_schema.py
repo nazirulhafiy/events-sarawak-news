@@ -40,11 +40,11 @@ class SeedData(unittest.TestCase):
         self.events = L.load(L.EVENTS)
 
     def test_all_114_seed_events_valid(self):
-        self.assertEqual(len(self.events), 142)
+        self.assertEqual(len(self.events), 150)
         self.assertEqual(L.validate_collection(self.events), [])
         statuses = {e["status"] for e in self.events}
         self.assertEqual(statuses, {"published", "cancelled"})
-        self.assertEqual(sum(1 for e in self.events if e["status"] == "published"), 131)
+        self.assertEqual(sum(1 for e in self.events if e["status"] == "published"), 139)
         self.assertEqual(sum(1 for e in self.events if e["status"] == "cancelled"), 11)
 
     def test_only_schema_fields(self):
@@ -129,6 +129,20 @@ class SeedData(unittest.TestCase):
                 "https://www.theborneopost.com/2026/11/23/inaugural-heritage-food-fest-out-to-highlight-sarawaks-diverse-halal-offerings/",
             "kenyalang-chinese-new-year-festive-sale-2027":
                 "https://dayakdaily.com/kenyalang-cny-festival-sale-2027-to-host-310-stalls-applications-open-from-nov-16-27/",
+            "sibu-christmas-celebration-2026":
+                "https://www.theborneopost.com/2026/11/26/giant-christmas-tree-nightly-snowfall-to-headline-sibu-festivities/",
+            "la-promenade-christmas-street-2026":
+                "https://www.sarawaktribune.com/la-promenade-lights-up-16-75km-christmas-display/",
+            "lions-nursing-home-charity-food-fair-2026":
+                "https://www.sarawaktribune.com/lions-nursing-home-targets-rm400000-through-charity-food-fair-2026/",
+            "an-enchanted-christmas-2026":
+                "https://www.sarawaktribune.com/the-band-lab-stages-christmas-musical-to-raise-fund-for-young-musicians/",
+            "padungan-cny-reunion-street-festival-2027":
+                "https://dayakdaily.com/padungan-cny-reunion-street-festival-returns-jan-22-31-targets-bigger-night-time-crowd/",
+            "jessc-my-style-world-tour-kuching-2027":
+                "https://jessc.au/news/jessc-returns-home-to-kuching-with-two-nights-of-my-style/",
+            "sea-games-2027-roadshow-and-torch-run-2027":
+                "https://dayakdaily.com/sea-games-2027-roadshow-torch-run-to-cover-13-locations-across-sarawak-from-jan/",
         })
         by_id = {e["id"]: e for e in self.events}
         self.assertIsNone(by_id["kuching-international-cat-festival-2026"]["official_url"])
@@ -183,6 +197,27 @@ class SeedData(unittest.TestCase):
         self.assertIsNone(by_id["st-peters-church-christmas-village-2026"]["official_url"])
         self.assertIsNone(by_id["authentic-sarawak-heritage-food-festival-2026"]["official_url"])
         self.assertIsNone(by_id["kenyalang-chinese-new-year-festive-sale-2027"]["official_url"])
+        self.assertEqual(
+            by_id["sibu-christmas-celebration-2026"]["official_url"],
+            "https://www.malaysia.travel/events/sibu-christmas-celebration-2026",
+        )
+        self.assertEqual(
+            by_id["14th-sibu-international-bike-week-2026"]["official_url"],
+            "https://www.malaysia.travel/events/sibu-bike-week",
+        )
+        self.assertIsNone(by_id["14th-sibu-international-bike-week-2026"].get("info_url"))
+        self.assertIsNone(by_id["la-promenade-christmas-street-2026"]["official_url"])
+        self.assertIsNone(by_id["lions-nursing-home-charity-food-fair-2026"]["official_url"])
+        self.assertEqual(
+            by_id["an-enchanted-christmas-2026"]["official_url"],
+            "https://www.ticket2u.com.my/event/50852/an-enchanted-christmas-a-fundraising-musical",
+        )
+        self.assertIsNone(by_id["padungan-cny-reunion-street-festival-2027"]["official_url"])
+        self.assertEqual(
+            by_id["jessc-my-style-world-tour-kuching-2027"]["official_url"],
+            "https://www.ticket2u.com.my/event/52742",
+        )
+        self.assertIsNone(by_id["sea-games-2027-roadshow-and-torch-run-2027"]["official_url"])
         for eid in (
             "lantern-festival-mukah-division-2026",
             "limbang-open-international-tug-of-war-2026",
@@ -461,7 +496,7 @@ class Pipeline(unittest.TestCase):
         publish.set_status(queue, ["kuching-lantern-walk-2026"], "approved")
         events, rest, ids = publish.publish(copy.deepcopy(L.load(L.EVENTS)), queue)
         self.assertEqual(ids, ["kuching-lantern-walk-2026"])
-        self.assertEqual(len(events), 143)
+        self.assertEqual(len(events), 151)
         self.assertEqual([r["id"] for r in rest], ["miri-kite-day-2026"])
         self.assertEqual(next(e for e in events if e["id"] == ids[0])["status"], "published")
         self.assertEqual(next(e for e in events if e["id"] == ids[0])["info_url"],
