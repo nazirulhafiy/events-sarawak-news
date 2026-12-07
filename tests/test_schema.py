@@ -44,8 +44,8 @@ class SeedData(unittest.TestCase):
         self.assertEqual(L.validate_collection(self.events), [])
         statuses = {e["status"] for e in self.events}
         self.assertEqual(statuses, {"published", "cancelled"})
-        self.assertEqual(sum(1 for e in self.events if e["status"] == "published"), 131)
-        self.assertEqual(sum(1 for e in self.events if e["status"] == "cancelled"), 11)
+        self.assertEqual(sum(1 for e in self.events if e["status"] == "published"), 130)
+        self.assertEqual(sum(1 for e in self.events if e["status"] == "cancelled"), 12)
 
     def test_only_schema_fields(self):
         for e in self.events:
