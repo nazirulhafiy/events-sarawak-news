@@ -281,6 +281,25 @@
     "status": "published"
   },
   {
+    "id": "miri-marathon-2027",
+    "name": "Miri Marathon 2027",
+    "start_date": "2027-03-21",
+    "end_date": null,
+    "date_tbc": false,
+    "month": 3,
+    "venue": null,
+    "town": "Miri",
+    "division": "Miri",
+    "summary": "Tenth Miri Marathon is scheduled for 21 March 2027 and includes the Miri21 race, with CheckPointSpot renewed as official timing partner for the 2027–2029 editions.",
+    "event_type": "sports",
+    "official_url": null,
+    "info_url": "https://www.sarawaktribune.com/miri-marathon-renews-timing-partnership/",
+    "source_url": "https://www.sarawaktribune.com/miri-marathon-renews-timing-partnership/",
+    "source_name": "Sarawak Tribune",
+    "discovered_at": "2026-12-14T10:39:54+08:00",
+    "status": "published"
+  },
+  {
     "id": "kaul-igan-2026",
     "name": "Kaul Igan 2026",
     "start_date": "2026-04-03",
@@ -2706,6 +2725,25 @@
     "status": "published"
   },
   {
+    "id": "sibu-countdown-2026",
+    "name": "Sibu Countdown 2026",
+    "start_date": "2026-12-18",
+    "end_date": "2027-01-02",
+    "date_tbc": false,
+    "month": 12,
+    "venue": "Azman Hashim Community Sports Complex, Sibu Jaya",
+    "town": "Sibu Jaya",
+    "division": "Sibu",
+    "summary": "Sixteen-day Christmas and New Year celebration themed Menuju 2027: Rentak Sibu, Pesona Malaysia, with concerts, sports contests, cultural shows and about 100 stalls at Azman Hashim Community Sports Complex.",
+    "event_type": "festival",
+    "official_url": "https://sibucountdown.my",
+    "info_url": null,
+    "source_url": "https://sibucountdown.my",
+    "source_name": "Sibu Countdown",
+    "discovered_at": "2026-12-14T10:39:54+08:00",
+    "status": "published"
+  },
+  {
     "id": "doulos-hope-floating-bookfair-2026",
     "name": "Doulos Hope Floating Bookfair",
     "start_date": "2026-12-19",
@@ -2725,6 +2763,25 @@
     "status": "published"
   },
   {
+    "id": "kota-sentosa-christmas-parade-4-0-2026",
+    "name": "Kota Sentosa Christmas Parade 4.0",
+    "start_date": "2026-12-19",
+    "end_date": null,
+    "date_tbc": false,
+    "month": 12,
+    "venue": "Dewan Perniagaan Batu 7 (loop along Jalan Liu Shan Bang)",
+    "town": "Kuching",
+    "division": "Kuching",
+    "summary": "Fourth Kota Sentosa Christmas parade on 19 December 2026 brings about 2,000 participants from 13 churches for a public evening programme and street procession starting and ending at Dewan Perniagaan Batu 7.",
+    "event_type": "cultural",
+    "official_url": null,
+    "info_url": "https://dayakdaily.com/2000-participants-from-13-churches-to-gather-for-kota-sentosa-christmas-parade-on-dec-19/",
+    "source_url": "https://dayakdaily.com/2000-participants-from-13-churches-to-gather-for-kota-sentosa-christmas-parade-on-dec-19/",
+    "source_name": "DayakDaily",
+    "discovered_at": "2026-12-14T10:39:54+08:00",
+    "status": "published"
+  },
+  {
     "id": "sibu-christmas-parade-2026",
     "name": "Sibu Christmas Parade 2026",
     "start_date": "2026-12-19",
@@ -2741,6 +2798,25 @@
     "source_url": "https://www.sarawaktribune.com/sibu-christmas-parade-rescheduled-to-dec-19/",
     "source_name": "Sarawak Tribune",
     "discovered_at": "2026-12-07T11:01:29+08:00",
+    "status": "published"
+  },
+  {
+    "id": "miri-arts-festival-3-0-2026",
+    "name": "Miri Arts Festival 3.0",
+    "start_date": "2026-12-21",
+    "end_date": "2026-12-27",
+    "date_tbc": false,
+    "month": 12,
+    "venue": "Exhibition Hall, Level 3, Boulevard Shopping Mall",
+    "town": "Miri",
+    "division": "Miri",
+    "summary": "Miri Arts Festival 3.0 runs 21–27 December 2026 at Boulevard Shopping Mall’s Level 3 exhibition hall, presenting local artists including floral art installations for the public.",
+    "event_type": "cultural",
+    "official_url": "https://www.instagram.com/p/Dg0Q21-ukVz/",
+    "info_url": null,
+    "source_url": "https://www.instagram.com/p/Dg0Q21-ukVz/",
+    "source_name": "Miri Arts Festival Instagram",
+    "discovered_at": "2026-12-14T10:39:54+08:00",
     "status": "published"
   },
   {
