@@ -207,6 +207,25 @@
     "status": "published"
   },
   {
+    "id": "mbks-ramadan-bazaar-2027",
+    "name": "MBKS Ramadan Bazaar 2027",
+    "start_date": "2027-02-08",
+    "end_date": "2027-03-09",
+    "date_tbc": false,
+    "month": 2,
+    "venue": "Stutong Community Market free parking area",
+    "town": "Kuching",
+    "division": "Kuching",
+    "summary": "Kuching South City Council returns the Stutong Ramadan bazaar with 160 food and drink stalls daily from 2pm to 7pm through the fasting month from 8 February to 9 March 2027.",
+    "event_type": "festival",
+    "official_url": null,
+    "info_url": "https://dayakdaily.com/mbks-ramadan-bazaar-2027-applications-for-160-stalls-to-open-on-dec-7/",
+    "source_url": "https://dayakdaily.com/mbks-ramadan-bazaar-2027-applications-for-160-stalls-to-open-on-dec-7/",
+    "source_name": "DayakDaily",
+    "discovered_at": "2026-12-07T11:01:29+08:00",
+    "status": "published"
+  },
+  {
     "id": "jessc-my-style-world-tour-kuching-2027",
     "name": "JessC My Style World Tour Kuching",
     "start_date": "2027-02-26",
@@ -2591,25 +2610,6 @@
     "status": "published"
   },
   {
-    "id": "14th-sibu-international-bike-week-2026",
-    "name": "14th Sibu International Bike Week 2026",
-    "start_date": "2026-12-05",
-    "end_date": "2026-12-06",
-    "date_tbc": false,
-    "month": 12,
-    "venue": "Dataran Tun Tuanku Bujang Phase 2",
-    "town": "Sibu",
-    "division": "Sibu",
-    "summary": "The 14th Sibu International Bike Week gathers bikers and motorsport enthusiasts at Sibu Town Square Phase 2 over two days, organised with Sibu Municipal Council.",
-    "event_type": "festival",
-    "official_url": "https://www.malaysia.travel/events/sibu-bike-week",
-    "info_url": null,
-    "source_url": "https://www.malaysia.travel/events/sibu-bike-week",
-    "source_name": "Tourism Malaysia",
-    "discovered_at": "2026-11-30T10:45:00+08:00",
-    "status": "published"
-  },
-  {
     "id": "sarawak-international-festival-of-music-and-arts-sifma-7-0-2026",
     "name": "Sarawak International Festival of Music and Arts (SIFMA 7.0)",
     "start_date": "2026-12-05",
@@ -2626,25 +2626,6 @@
     "source_url": "https://sifma.com.my/",
     "source_name": "SIFMA",
     "discovered_at": "2026-11-09T11:13:23+08:00",
-    "status": "published"
-  },
-  {
-    "id": "lions-nursing-home-charity-food-fair-2026",
-    "name": "Lions Nursing Home Charity Food Fair 2026",
-    "start_date": "2026-12-06",
-    "end_date": null,
-    "date_tbc": false,
-    "month": 12,
-    "venue": "Lions Nursing Home, Stutong",
-    "town": "Kuching",
-    "division": "Kuching",
-    "summary": "Eighteen Lions Clubs host a public charity food fair at the Lions Nursing Home in Stutong on 6 December morning to raise funds for the home's upkeep and daily operations.",
-    "event_type": "festival",
-    "official_url": null,
-    "info_url": "https://www.sarawaktribune.com/lions-nursing-home-targets-rm400000-through-charity-food-fair-2026/",
-    "source_url": "https://www.sarawaktribune.com/lions-nursing-home-targets-rm400000-through-charity-food-fair-2026/",
-    "source_name": "Sarawak Tribune",
-    "discovered_at": "2026-11-30T10:45:00+08:00",
     "status": "published"
   },
   {
@@ -2683,7 +2664,8 @@
     "source_url": "https://www.jomrun.com/event/Mercedes-Benz-BR-Jaya-Run-2026-Kuching",
     "source_name": "JomRun",
     "discovered_at": "2026-11-16T11:07:00+08:00",
-    "status": "published"
+    "status": "cancelled",
+    "review_note": "Cancelled by organiser (JomRun notice) due to Sarawak state election coinciding with 13 Dec 2026; race kits mailed, no refunds. Verified 2026-12-07 from official_url."
   },
   {
     "id": "sarikei-unity-run-8-0-2026",
@@ -2721,6 +2703,44 @@
     "source_url": "https://www.sarawaktribune.com/the-band-lab-stages-christmas-musical-to-raise-fund-for-young-musicians/",
     "source_name": "Sarawak Tribune",
     "discovered_at": "2026-11-30T10:45:00+08:00",
+    "status": "published"
+  },
+  {
+    "id": "doulos-hope-floating-bookfair-2026",
+    "name": "Doulos Hope Floating Bookfair",
+    "start_date": "2026-12-19",
+    "end_date": "2027-01-03",
+    "date_tbc": false,
+    "month": 12,
+    "venue": "Kuching Port Authority, Pending",
+    "town": "Kuching",
+    "division": "Kuching",
+    "summary": "International floating bookfair with more than 2,000 affordable titles docks at Kuching Port Authority in Pending from 19 December 2026 to 3 January 2027, open Saturday to Wednesday from 2pm to 9pm.",
+    "event_type": "festival",
+    "official_url": null,
+    "info_url": "https://dayakdaily.com/floating-bookfair-doulos-hope-returns-to-kuching-from-dec-19-to-jan-3-with-over-2000-book-titles/",
+    "source_url": "https://dayakdaily.com/floating-bookfair-doulos-hope-returns-to-kuching-from-dec-19-to-jan-3-with-over-2000-book-titles/",
+    "source_name": "DayakDaily",
+    "discovered_at": "2026-12-07T11:01:29+08:00",
+    "status": "published"
+  },
+  {
+    "id": "sibu-christmas-parade-2026",
+    "name": "Sibu Christmas Parade 2026",
+    "start_date": "2026-12-19",
+    "end_date": null,
+    "date_tbc": false,
+    "month": 12,
+    "venue": "Sibu town centre (floats at Sibu Town Square until 20 Dec)",
+    "town": "Sibu",
+    "division": "Sibu",
+    "summary": "Annual Sibu Christmas parade rescheduled from 12 December to 19 December 2026 so it does not clash with SGE13 polling day; decorated floats remain at Sibu Town Square until 20 December for public viewing.",
+    "event_type": "cultural",
+    "official_url": null,
+    "info_url": "https://www.sarawaktribune.com/sibu-christmas-parade-rescheduled-to-dec-19/",
+    "source_url": "https://www.sarawaktribune.com/sibu-christmas-parade-rescheduled-to-dec-19/",
+    "source_name": "Sarawak Tribune",
+    "discovered_at": "2026-12-07T11:01:29+08:00",
     "status": "published"
   },
   {

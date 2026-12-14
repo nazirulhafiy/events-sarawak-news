@@ -39,7 +39,7 @@ class DataTests(unittest.TestCase):
 
     def test_month_counts_match_review(self):
         c = build.month_counts(self.events)
-        self.assertEqual([c[m] for m in range(1, 13)], [10, 2, 2, 14, 13, 13, 14, 12, 20, 11, 16, 12])
+        self.assertEqual([c[m] for m in range(1, 13)], [10, 3, 2, 14, 13, 13, 14, 12, 20, 11, 16, 11])
 
 
 class RenderTests(unittest.TestCase):
