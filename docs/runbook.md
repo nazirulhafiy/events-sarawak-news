@@ -7,7 +7,7 @@ and the record format is in `docs/schema.md`.
 **Current state: live** at https://events.sarawak.news
 (GitHub Pages from `nazirulhafiy/events-sarawak-news`, custom domain with HTTPS).
 Do not attach any other domain, and do not add a hub link, without Nazirul's explicit yes.
-Published listing size is tracked on the README content-audit line (143 published as of the 2026-12-14 PR #58 publish on top of #56/#57; SEA Games Lawas queue item marked duplicate of the statewide roadshow already published).
+Published listing size is tracked on the README content-audit line (152 published as of the 2026-12-15 PR #59 publish of nine Tuesday-scan candidates; prior 143 from the 2026-12-14 PR #58 publish on top of #56/#57).
 
 ## Cadence
 

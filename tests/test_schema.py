@@ -40,11 +40,11 @@ class SeedData(unittest.TestCase):
         self.events = L.load(L.EVENTS)
 
     def test_all_114_seed_events_valid(self):
-        self.assertEqual(len(self.events), 155)
+        self.assertEqual(len(self.events), 164)
         self.assertEqual(L.validate_collection(self.events), [])
         statuses = {e["status"] for e in self.events}
         self.assertEqual(statuses, {"published", "cancelled"})
-        self.assertEqual(sum(1 for e in self.events if e["status"] == "published"), 143)
+        self.assertEqual(sum(1 for e in self.events if e["status"] == "published"), 152)
         self.assertEqual(sum(1 for e in self.events if e["status"] == "cancelled"), 12)
 
     def test_only_schema_fields(self):
@@ -151,6 +151,12 @@ class SeedData(unittest.TestCase):
                 "https://dayakdaily.com/2000-participants-from-13-churches-to-gather-for-kota-sentosa-christmas-parade-on-dec-19/",
             "miri-marathon-2027":
                 "https://www.sarawaktribune.com/miri-marathon-renews-timing-partnership/",
+            "the-singing-christmas-tree-2026":
+                "https://www.tvsarawak.my/2026/12/09/top-events-happening-across-sarawak-in-december-2026",
+            "sarawak-open-chess-championship-classical-2026":
+                "https://caturmalaysia.com/events/evdetail.php?eventid=1643",
+            "pink-dumbbell-run-2027":
+                "https://www.sarawaktribune.com/wee-rallies-support-for-charity-run/",
         })
         by_id = {e["id"]: e for e in self.events}
         self.assertIsNone(by_id["kuching-international-cat-festival-2026"]["official_url"])
@@ -501,7 +507,7 @@ class Pipeline(unittest.TestCase):
         publish.set_status(queue, ["kuching-lantern-walk-2026"], "approved")
         events, rest, ids = publish.publish(copy.deepcopy(L.load(L.EVENTS)), queue)
         self.assertEqual(ids, ["kuching-lantern-walk-2026"])
-        self.assertEqual(len(events), 156)
+        self.assertEqual(len(events), 165)
         self.assertEqual([r["id"] for r in rest], ["miri-kite-day-2026"])
         self.assertEqual(next(e for e in events if e["id"] == ids[0])["status"], "published")
         self.assertEqual(next(e for e in events if e["id"] == ids[0])["info_url"],
