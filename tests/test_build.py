@@ -18,7 +18,7 @@ class DataTests(unittest.TestCase):
         self.events = build.load_events()
 
     def test_count_and_fields(self):
-        self.assertEqual(len(self.events), 152)
+        self.assertEqual(len(self.events), 162)
         for ev in self.events:
             for k in ("id", "name", "month", "division", "summary", "date_tbc"):
                 self.assertIn(k, ev)
@@ -39,7 +39,7 @@ class DataTests(unittest.TestCase):
 
     def test_month_counts_match_review(self):
         c = build.month_counts(self.events)
-        self.assertEqual([c[m] for m in range(1, 13)], [13, 3, 4, 15, 13, 13, 15, 12, 20, 11, 16, 17])
+        self.assertEqual([c[m] for m in range(1, 13)], [15, 3, 4, 16, 15, 13, 15, 12, 20, 11, 16, 22])
 
 
 class RenderTests(unittest.TestCase):
@@ -70,8 +70,8 @@ class RenderTests(unittest.TestCase):
         self.assertIn('data-panel="10"', visible[0])
 
     def test_all_events_rendered(self):
-        self.assertEqual(self.html.count('class="event-card"'), 152)
-        self.assertEqual(self.html.count('class="event-type"'), 152)
+        self.assertEqual(self.html.count('class="event-card"'), 162)
+        self.assertEqual(self.html.count('class="event-type"'), 162)
 
     def test_no_event_note_or_division_filter(self):
         self.assertNotIn('class="event-note"', self.html)
@@ -129,7 +129,7 @@ class RenderTests(unittest.TestCase):
             ("concert", "Concert"),
         ):
             self.assertIn(f'href="/?event_type={kind}">{label}</a>', self.html)
-        self.assertEqual(self.html.count('data-event-type="'), 152)
+        self.assertEqual(self.html.count('data-event-type="'), 162)
         about = build.render_about(self.events, self.now)
         self.assertIn('href="/?event_type=festival">Festival</a>', about)
         self.assertIn(
@@ -329,7 +329,7 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn(".event-card:hover {", css)
         self.assertNotIn("Official site", self.html)
         self.assertNotIn("More information", self.html)
-        self.assertEqual(self.html.count('class="event-link"'), 64)
+        self.assertEqual(self.html.count('class="event-link"'), 74)
         self.assertIn(
             'href="https://suarasarawak.my/festival-kucing-antarabangsa-bakal-berlangsung-oktober-ini/"',
             self.html,
