@@ -61,7 +61,7 @@ class SeedData(unittest.TestCase):
 
     def test_date_tbc_events(self):
         tbc = {e["id"] for e in self.events if e["date_tbc"]}
-        self.assertEqual(tbc, {"bukit-sadok-expedition-2026"})
+        self.assertEqual(tbc, {"bukit-sadok-expedition-2026", "sea-games-2027-roadshow-and-torch-run-2027"})
 
     def test_queue_valid(self):
         self.assertEqual(L.validate_collection(L.load(L.QUEUE)), [])
@@ -144,7 +144,7 @@ class SeedData(unittest.TestCase):
             "padungan-cny-reunion-street-festival-2027":
                 "https://dayakdaily.com/padungan-cny-reunion-street-festival-returns-jan-22-31-targets-bigger-night-time-crowd/",
             "sea-games-2027-roadshow-and-torch-run-2027":
-                "https://dayakdaily.com/sea-games-2027-roadshow-torch-run-to-cover-13-locations-across-sarawak-from-jan/",
+                "https://utusansarawak.com.my/larian-obor-sukan-sea-2027-jelajah-13-lokasi-bermula-mac/",
             "jessc-my-style-world-tour-kuching-2027":
                 "https://jessc.au/news/jessc-returns-home-to-kuching-with-two-nights-of-my-style/",
             "kota-sentosa-christmas-parade-4-0-2026":
