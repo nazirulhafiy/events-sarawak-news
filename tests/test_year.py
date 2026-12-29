@@ -179,7 +179,10 @@ class ListingHtmlTests(unittest.TestCase):
         now = at(2026, 12, 29)
         home = build.render_index(self.events, now)
         past = build.render_past(self.events, now)
-        self.assertNotIn("events-ready", home)
+        # Build HTML must not pre-apply events-ready; the fail-open timeout
+        # script may mention the class name without adding it to <html>.
+        self.assertNotRegex(home, r"<html\b[^>]*\bevents-ready\b")
+        self.assertIn('classList.add("events-ready")', home)
         self.assertIn('data-build-date="2026-12-29"', home)
         self.assertIn('id="panel-2026-12"', home)
         self.assertNotRegex(home, r'id="panel-2026-12"[^>]* hidden')

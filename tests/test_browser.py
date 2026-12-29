@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -15,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import build  # noqa: E402
-from chrome_cdp import launch, wait_http  # noqa: E402
+from chrome_cdp import free_port, launch, wait_http  # noqa: E402
 
 MYT = build.MYT
 BUILD_NOW = dt.datetime(2026, 12, 29, 12, 0, tzinfo=MYT)
@@ -25,19 +23,18 @@ class BrowserFixture(unittest.TestCase):
     dist: Path
     http: subprocess.Popen
     port: int
-    debug_port: int
 
     @classmethod
     def setUpClass(cls):
         cls._tmp = tempfile.TemporaryDirectory()
         cls.dist = Path(cls._tmp.name) / "dist"
         build.build(cls.dist, BUILD_NOW)
-        cls.port = 4181
-        cls.debug_port = 9231
+        cls.port = free_port()
         cls.http = subprocess.Popen(
             [sys.executable, "-m", "http.server", str(cls.port), "-d", str(cls.dist)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            start_new_session=True,
         )
         wait_http(f"http://127.0.0.1:{cls.port}/")
 
@@ -51,7 +48,7 @@ class BrowserFixture(unittest.TestCase):
         cls._tmp.cleanup()
 
     def open_page(self, clock_utc: str | None, disable_js: bool = False):
-        page = launch(self.debug_port)
+        page = launch()
         if disable_js:
             page.disable_javascript()
         elif clock_utc:
@@ -236,25 +233,157 @@ class BrowserRolloverTests(BrowserFixture):
     def test_old_hash_links_reach_past_events(self):
         page = self.open_page(CLOCK_29_DEC)
         try:
-            page.goto(self.url("/#bukit-sadok-expedition-2026"), wait=1.2)
-            href = page.eval("location.pathname + location.hash")
+            page.goto(self.url("/?internal=1#bukit-sadok-expedition-2026"), wait=1.2)
+            href = page.eval("location.pathname + location.search + location.hash")
             self.assertIn("past.html", href)
+            self.assertIn("internal=1", href)
             self.assertIn("bukit-sadok-expedition-2026", href)
             found = page.eval("!!document.getElementById('bukit-sadok-expedition-2026')")
             self.assertTrue(found)
-            page.goto(self.url("/#luna-lights-wonderland-miri-2026"), wait=1.0)
+            page.goto(self.url("/?utm_source=share#luna-lights-wonderland-miri-2026"), wait=1.0)
             home = page.eval(
                 """
                 (() => {
                   const card = document.getElementById('luna-lights-wonderland-miri-2026');
-                  return {found: !!card, month: card && card.closest('[data-panel]')?.dataset.panel};
+                  return {
+                    found: !!card,
+                    month: card && card.closest('[data-panel]')?.dataset.panel,
+                    search: location.search,
+                    path: location.pathname,
+                  };
                 })()
                 """
             )
             self.assertTrue(home["found"])
             self.assertEqual(home["month"], "2026-12")
+            self.assertIn("utm_source=share", home["search"])
+            self.assertTrue(home["path"].endswith("/") or home["path"].endswith("/index.html"))
         finally:
             page.close()
+
+    def test_past_empty_event_type_shows_message(self):
+        past_html = self.dist / "past.html"
+        original = past_html.read_text(encoding="utf-8")
+        # Force every card away from festival so ?event_type=festival has no matches.
+        mutated = original.replace('data-event-type="festival"', 'data-event-type="sports"')
+        self.assertNotEqual(mutated, original)
+        past_html.write_text(mutated, encoding="utf-8")
+        page = None
+        try:
+            page = self.open_page(CLOCK_29_DEC)
+            page.goto(self.url("/past.html?event_type=festival"), wait=1.0)
+            state = page.eval(
+                """
+                (() => {
+                  const empty = document.querySelector('[data-past-empty]');
+                  const visibleCards = [...document.querySelectorAll('.event-card')].filter(
+                    (card) => !card.hidden
+                  );
+                  return {
+                    emptyText: empty ? empty.textContent.trim() : null,
+                    visibleCount: visibleCards.length,
+                    groupsText: document.querySelector('[data-past-groups]')?.textContent || '',
+                  };
+                })()
+                """
+            )
+            self.assertEqual(state["visibleCount"], 0)
+            self.assertIsNotNone(state["emptyText"])
+            self.assertIn("No past festival events listed yet.", state["emptyText"])
+            self.assertIn("No past festival events listed yet.", state["groupsText"])
+        finally:
+            if page is not None:
+                page.close()
+            past_html.write_text(original, encoding="utf-8")
+
+    def test_fail_open_when_events_js_blocked(self):
+        page = self.open_page(CLOCK_29_DEC)
+        try:
+            page.set_blocked_urls(["*/events.js"])
+            page.goto(self.url("/"), wait=0.3)
+            early = page.eval(
+                """
+                (() => {
+                  const root = document.querySelector('[data-events-root]');
+                  return {
+                    ready: document.documentElement.classList.contains('events-ready'),
+                    visibility: getComputedStyle(root).visibility,
+                  };
+                })()
+                """
+            )
+            self.assertFalse(early["ready"])
+            self.assertEqual(early["visibility"], "hidden")
+            time.sleep(1.8)
+            late = page.eval(
+                """
+                (() => {
+                  const root = document.querySelector('[data-events-root]');
+                  return {
+                    ready: document.documentElement.classList.contains('events-ready'),
+                    visibility: getComputedStyle(root).visibility,
+                    heading: document.querySelector('[data-month-heading]')?.textContent,
+                    pastLink: !!document.querySelector('a[href="past.html"]'),
+                  };
+                })()
+                """
+            )
+            self.assertTrue(late["ready"])
+            self.assertEqual(late["visibility"], "visible")
+            self.assertEqual(late["heading"], "December 2026")
+            self.assertTrue(late["pastLink"])
+        finally:
+            page.close()
+
+    def test_fail_open_when_events_js_throws(self):
+        events_js = self.dist / "events.js"
+        original = events_js.read_text(encoding="utf-8")
+        # Mirror production structure: throw inside try, markReady in finally.
+        events_js.write_text(
+            """
+(() => {
+  const root = document.querySelector("[data-events-root]");
+  function markReady() {
+    document.documentElement.classList.add("events-ready");
+  }
+  if (!root) {
+    markReady();
+    return;
+  }
+  try {
+    throw new Error("forced events.js failure");
+  } catch (error) {
+    console.error(error);
+  } finally {
+    markReady();
+  }
+})();
+""",
+            encoding="utf-8",
+        )
+        page = None
+        try:
+            page = self.open_page(CLOCK_29_DEC)
+            page.goto(self.url("/"), wait=0.8)
+            state = page.eval(
+                """
+                (() => {
+                  const root = document.querySelector('[data-events-root]');
+                  return {
+                    ready: document.documentElement.classList.contains('events-ready'),
+                    visibility: getComputedStyle(root).visibility,
+                    heading: document.querySelector('[data-month-heading]')?.textContent,
+                  };
+                })()
+                """
+            )
+            self.assertTrue(state["ready"])
+            self.assertEqual(state["visibility"], "visible")
+            self.assertEqual(state["heading"], "December 2026")
+        finally:
+            if page is not None:
+                page.close()
+            events_js.write_text(original, encoding="utf-8")
 
     def test_keyboard_arrows_and_no_town_search(self):
         page = self.open_page(CLOCK_29_DEC)

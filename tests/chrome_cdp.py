@@ -4,9 +4,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from base64 import b64encode
 from hashlib import sha1
@@ -18,11 +20,13 @@ def chrome_bin() -> str:
         path = shutil.which(name)
         if path:
             return path
-    raise unittest_skip_or_fail()
-
-
-def unittest_skip_or_fail() -> str:
     raise FileNotFoundError("Google Chrome is required for browser tests")
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
 
 
 class WebSocket:
@@ -120,32 +124,72 @@ class WebSocket:
         raise TimeoutError(method)
 
 
-def wait_http(url: str, tries: int = 80) -> None:
+def wait_http(url: str, tries: int = 150, delay: float = 0.1) -> None:
     last = None
     for _ in range(tries):
         try:
-            urllib.request.urlopen(url, timeout=0.3).read()
+            urllib.request.urlopen(url, timeout=0.5).read()
             return
         except Exception as exc:  # noqa: BLE001
             last = exc
-            time.sleep(0.1)
+            time.sleep(delay)
     raise RuntimeError(f"{url} not ready: {last}")
 
 
+def _stop_process(proc: subprocess.Popen | None) -> None:
+    if proc is None:
+        return
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            proc.terminate()
+        except OSError:
+            return
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+
+
 class ChromePage:
-    def __init__(self, proc: subprocess.Popen, ws: WebSocket, user_dir: str):
+    def __init__(
+        self,
+        proc: subprocess.Popen,
+        ws: WebSocket,
+        user_dir: str,
+        *,
+        port: int,
+        log_path: Path,
+    ):
         self.proc = proc
         self.ws = ws
         self.user_dir = user_dir
+        self.port = port
+        self.log_path = log_path
 
     def close(self) -> None:
-        self.ws.close()
-        self.proc.terminate()
         try:
-            self.proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-        shutil.rmtree(self.user_dir, ignore_errors=True)
+            self.ws.close()
+        finally:
+            _stop_process(self.proc)
+            shutil.rmtree(self.user_dir, ignore_errors=True)
+            try:
+                self.log_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def freeze_clock(self, iso_utc: str) -> None:
         source = f"""
@@ -167,6 +211,10 @@ class ChromePage:
 
     def disable_javascript(self) -> None:
         self.ws.call("Emulation.setScriptExecutionDisabled", value=True)
+
+    def set_blocked_urls(self, urls: list[str]) -> None:
+        self.ws.call("Network.enable")
+        self.ws.call("Network.setBlockedURLs", urls=urls)
 
     def set_viewport(self, width: int, height: int, scale: float = 1, mobile: bool = False) -> None:
         self.ws.call(
@@ -198,29 +246,99 @@ class ChromePage:
         return b64decode(data["data"])
 
 
-def launch(port: int) -> ChromePage:
-    user_dir = f"/tmp/events-chrome-{port}-{os.getpid()}"
+def _wait_devtools(port: int, user_dir: Path, proc: subprocess.Popen, log_path: Path) -> None:
+    version_url = f"http://127.0.0.1:{port}/json/version"
+    active = user_dir / "DevToolsActivePort"
+    last = None
+    for _ in range(200):
+        if proc.poll() is not None:
+            log_text = log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
+            raise RuntimeError(
+                f"Chrome exited early with code {proc.returncode}. Log tail:\n{log_text}"
+            )
+        if active.is_file():
+            try:
+                urllib.request.urlopen(version_url, timeout=0.5).read()
+                return
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+        else:
+            try:
+                urllib.request.urlopen(version_url, timeout=0.5).read()
+                return
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+        time.sleep(0.1)
+    log_text = log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
+    raise RuntimeError(f"{version_url} not ready: {last}. Log tail:\n{log_text}")
+
+
+def _launch_once(port: int | None = None) -> ChromePage:
+    port = free_port() if port is None else port
+    stamp = f"{port}-{os.getpid()}-{time.time_ns()}"
+    user_dir = Path(f"/tmp/events-chrome-{stamp}")
+    log_path = Path(f"/tmp/events-chrome-log-{stamp}.txt")
     shutil.rmtree(user_dir, ignore_errors=True)
-    Path(user_dir).mkdir(parents=True, exist_ok=True)
-    proc = subprocess.Popen(
-        [
-            chrome_bin(),
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            f"--remote-debugging-port={port}",
-            f"--user-data-dir={user_dir}",
-            "about:blank",
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    wait_http(f"http://127.0.0.1:{port}/json/version")
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as response:
-        pages = json.loads(response.read().decode())
-    page = next(item for item in pages if item.get("type") == "page")
-    ws = WebSocket(page["webSocketDebuggerUrl"])
-    ws.call("Page.enable")
-    ws.call("Runtime.enable")
-    return ChromePage(proc, ws, user_dir)
+    user_dir.mkdir(parents=True, exist_ok=True)
+    log_file = open(log_path, "wb")
+    proc = None
+    try:
+        proc = subprocess.Popen(
+            [
+                chrome_bin(),
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-background-networking",
+                "--remote-allow-origins=*",
+                f"--remote-debugging-address=127.0.0.1",
+                f"--remote-debugging-port={port}",
+                f"--user-data-dir={user_dir}",
+                "about:blank",
+            ],
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        _wait_devtools(port, user_dir, proc, log_path)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as response:
+            pages = json.loads(response.read().decode())
+        page = next((item for item in pages if item.get("type") == "page"), None)
+        if page is None:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/new?about:blank", timeout=5) as response:
+                page = json.loads(response.read().decode())
+        ws = WebSocket(page["webSocketDebuggerUrl"])
+        ws.call("Page.enable")
+        ws.call("Runtime.enable")
+        return ChromePage(proc, ws, str(user_dir), port=port, log_path=log_path)
+    except Exception:
+        _stop_process(proc)
+        shutil.rmtree(user_dir, ignore_errors=True)
+        raise
+    finally:
+        try:
+            log_file.close()
+        except OSError:
+            pass
+
+
+def launch(port: int | None = None, *, attempts: int = 5) -> ChromePage:
+    """Start headless Chrome and attach over CDP.
+
+    Uses a fresh free port by default so parallel or back-to-back tests do not
+    collide. Retries on GitHub Actions cold starts and always tears down a
+    failed process group so the job does not leave orphan Chrome PIDs.
+    """
+    errors: list[str] = []
+    for attempt in range(1, attempts + 1):
+        try:
+            # Only the first attempt may reuse a caller-chosen port; later
+            # attempts always pick a free port in case the previous bind stuck.
+            return _launch_once(port if attempt == 1 else None)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"attempt {attempt}: {exc}")
+            time.sleep(0.5 * attempt)
+    raise RuntimeError("Chrome launch failed after retries:\n" + "\n".join(errors))

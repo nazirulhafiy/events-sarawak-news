@@ -499,6 +499,10 @@ def render_head(
   <title>{title}</title>
   <script>
     document.documentElement.classList.add("js");
+    // Fail open if events.js never loads or throws before markReady.
+    window.setTimeout(function () {{
+      document.documentElement.classList.add("events-ready");
+    }}, 1500);
     const qsTheme = new URLSearchParams(location.search).get("theme");
     if (qsTheme) {{ try {{ localStorage.setItem("sarawak-theme", qsTheme); }} catch (e) {{}} }}
     try {{

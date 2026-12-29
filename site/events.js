@@ -6,8 +6,25 @@
   const typeParam = (params.get("event_type") || "").toLowerCase();
   const activeType = VALID_TYPES.has(typeParam) ? typeParam : null;
   const root = document.querySelector("[data-events-root]");
-  if (!root) return;
 
+  function markReady() {
+    document.documentElement.classList.add("events-ready");
+  }
+
+  if (!root) {
+    markReady();
+    return;
+  }
+
+  try {
+    runEventsPage();
+  } catch (error) {
+    console.error(error);
+  } finally {
+    markReady();
+  }
+
+  function runEventsPage() {
   function kuchingToday() {
     const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Kuching", year: "numeric", month: "2-digit", day: "2-digit",
@@ -97,8 +114,8 @@
     });
   }
 
-  function markReady() {
-    document.documentElement.classList.add("events-ready");
+  function withSearch(path) {
+    return `${path}${location.search || ""}`;
   }
 
   function handleHash(todayIso, page) {
@@ -107,14 +124,24 @@
     const local = document.getElementById(raw) || document.querySelector(`[data-event-id="${CSS.escape(raw)}"]`);
     const pastIds = catalogPastIds(todayIso);
     if (page === "home" && pastIds.has(raw)) {
-      location.replace(`past.html#${encodeURIComponent(raw)}`);
+      location.replace(`${withSearch("past.html")}#${encodeURIComponent(raw)}`);
       return raw;
     }
     if (page === "past" && local && local.hidden && !pastIds.has(raw)) {
-      location.replace(`./#${encodeURIComponent(raw)}`);
+      location.replace(`${withSearch("./")}#${encodeURIComponent(raw)}`);
       return raw;
     }
     return raw;
+  }
+
+  function showPastEmpty(groupsRoot) {
+    const empty = document.createElement("p");
+    empty.className = "event-empty";
+    empty.dataset.pastEmpty = "";
+    empty.textContent = activeType
+      ? `No past ${activeType} events listed yet.`
+      : "No past events listed yet.";
+    groupsRoot.appendChild(empty);
   }
 
   const today = kuchingToday();
@@ -135,14 +162,7 @@
     });
     const keys = [...byMonth.keys()].sort().reverse();
     groupsRoot.innerHTML = "";
-    if (!keys.length) {
-      const empty = document.createElement("p");
-      empty.className = "event-empty";
-      empty.textContent = activeType
-        ? `No past ${activeType} events listed yet.`
-        : "No past events listed yet.";
-      groupsRoot.appendChild(empty);
-    }
+    let appended = 0;
     keys.forEach(key => {
       const [ys, ms] = key.split("-");
       const y = +ys, m = +ms;
@@ -172,12 +192,13 @@
       section.appendChild(heading);
       section.appendChild(list);
       groupsRoot.appendChild(section);
+      appended += 1;
     });
+    if (!appended) showPastEmpty(groupsRoot);
     if (store) store.remove();
     bindCardClicks(root);
     applyCardReveal([...root.querySelectorAll(".event-card")].filter(c => !c.hidden));
     handleHash(today.iso, "past");
-    markReady();
     const hash = location.hash ? decodeURIComponent(location.hash.slice(1)) : "";
     const target = hash && document.getElementById(hash);
     if (target) target.scrollIntoView();
@@ -188,7 +209,6 @@
   const panelsRoot = root.querySelector("[data-panels]");
   const heading = document.querySelector("[data-month-heading]");
   if (!tabs || !panelsRoot) {
-    markReady();
     return;
   }
 
@@ -436,9 +456,9 @@
 
   bindCardClicks(root);
   applyCardReveal([...panelsRoot.querySelectorAll(".event-card")]);
-  markReady();
   if (hashId) {
     const target = document.getElementById(hashId) || panelsRoot.querySelector(`[data-event-id="${CSS.escape(hashId)}"]`);
     if (target) target.scrollIntoView();
+  }
   }
 })();
