@@ -24,7 +24,7 @@ Published events: 172 (content audit 2026-12-29).
 ```
 python3 scripts/validate.py              # schema check
 python3 -m unittest discover -s tests    # tests
-python3 scripts/build.py                 # -> dist/
+python3 scripts/build.py                 # -> dist/ (index.html, past.html, about.html)
 python3 kit/generate_docs.py --check     # generated fact blocks
 python3 scripts/discover.py              # candidate leads -> dist/candidate-urls.json
 python3 scripts/queue.py manifest.json   # -> data/review-queue.json

@@ -30,6 +30,7 @@ REQUIRED = ["id", "name", "date_tbc", "month", "town", "division", "summary",
             "source_url", "source_name", "discovered_at", "status"]
 SUMMARY_MAX = 280
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+ID_YEAR_RE = re.compile(r"-(\d{4})$")
 # Malaysian phone shapes: 0xx-xxx xxxx, 08x-xxx xxx, +60...
 PHONE_RE = re.compile(r"(?:\+?60[\s-]?|\b0)\d{1,3}[\s-]?\d{3,4}[\s-]?\d{3,4}\b")
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
@@ -87,6 +88,10 @@ def validate_event(ev: dict) -> list[str]:
     if ev["date_tbc"]:
         if f and not s:
             errs.append(f"{eid}: end_date without start_date")
+        year_match = ID_YEAR_RE.search(eid)
+        year = int(year_match.group(1)) if year_match else None
+        if year is None or year < 2000 or year > 2100:
+            errs.append(f"{eid}: undated event needs a trailing year in its id")
     else:
         if not s:
             errs.append(f"{eid}: start_date required unless date_tbc")

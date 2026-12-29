@@ -309,6 +309,10 @@ class Validation(unittest.TestCase):
     def test_tbc_allows_no_date(self):
         self.assertEqual(self.bad(start_date=None, end_date=None, date_tbc=True), [])
 
+    def test_tbc_requires_trailing_year_in_id(self):
+        errs = self.bad(id="mystery-fest", start_date=None, end_date=None, date_tbc=True)
+        self.assertTrue(any("trailing year" in e for e in errs), errs)
+
     def test_event_type_allows_null_and_known_values(self):
         self.assertEqual(self.bad(event_type=None), [])
         for kind in L.EVENT_TYPES:

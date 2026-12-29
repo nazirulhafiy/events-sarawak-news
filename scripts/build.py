@@ -1,21 +1,23 @@
 """Build the static events.sarawak.news site into dist/.
 
-Reads data/events.json, renders dist/index.html (all twelve month panels
-pre-rendered, current MYT month visible), dist/about.html, and a branded
-dist/404.html (absolute asset/nav paths for GitHub Pages nested URLs), and
-copies site/ assets. No dependencies beyond the standard library.
+Reads data/events.json, renders dist/index.html (upcoming months from the
+current Asia/Kuching month), dist/past.html (ended events), dist/about.html,
+and a branded dist/404.html (absolute asset/nav paths for GitHub Pages nested
+URLs), and copies site/ assets. No dependencies beyond the standard library.
 """
 from __future__ import annotations
 
 import datetime as dt
 import html
 import json
+import os
 import re
 import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import event_dates  # noqa: E402
 import events_lib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,8 +42,7 @@ SITE_CONFIG = ROOT / "data" / "site.json"
 ANALYTICS_CONFIG = ROOT / "data" / "analytics.json"
 SITE = ROOT / "site"
 DIST = ROOT / "dist"
-MYT = dt.timezone(dt.timedelta(hours=8))
-YEAR = 2026
+MYT = event_dates.MYT
 SITE_ORIGIN = "https://events.sarawak.news"
 GA_ID = re.compile(r"G-[A-Z0-9]+\Z")
 M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -125,7 +126,7 @@ def sitemap_lastmod(events: list[dict] | None = None, now: dt.datetime | None = 
             dates.append(discovered[:10])
     if dates:
         return max(dates)
-    now = now or dt.datetime.now(MYT)
+    now = resolve_now(now)
     return now.astimezone(MYT).date().isoformat()
 
 
@@ -181,34 +182,58 @@ def assert_site_ga_matches_registry(registry: AnalyticsRegistry | None = None) -
     return reg_id
 
 
+def resolve_now(now: dt.datetime | None = None) -> dt.datetime:
+    """Build clock. Tests may pass ``now`` or set EVENTS_NOW; visitors cannot."""
+    if now is not None:
+        return event_dates.kuching_now(now)
+    raw = os.environ.get("EVENTS_NOW", "").strip()
+    if raw:
+        parsed = dt.datetime.fromisoformat(raw)
+        return event_dates.kuching_now(parsed)
+    return event_dates.kuching_now()
+
+
 def load_events(path: Path = DATA) -> list[dict]:
     """Published events only, internal fields stripped. Fails on schema errors."""
     events = json.loads(path.read_text(encoding="utf-8"))
     errs = events_lib.validate_collection(events)
     if errs:
         raise SystemExit("Schema errors:\n" + "\n".join(errs))
-    return events_lib.public(events)
+    public = events_lib.public(events)
+    for ev in public:
+        if ev.get("date_tbc") or not ev.get("start_date"):
+            try:
+                event_dates.tbc_year(ev)
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from exc
+    return public
 
 
 def month_counts(events: list[dict]) -> dict[int, int]:
+    """Legacy start-month counts (year-blind). Prefer ``window_counts``."""
     counts = {m: 0 for m in range(1, 13)}
     for ev in events:
         counts[int(ev["month"])] += 1
     return counts
 
 
-def default_month(now: dt.datetime | None = None) -> int:
-    now = (now or dt.datetime.now(MYT)).astimezone(MYT)
-    if now.year < YEAR:
-        return 1
-    if now.year > YEAR:
-        return 12
-    return now.month
+def window_counts(events: list[dict], window: list[tuple[int, int]], today: dt.date) -> dict[str, int]:
+    counts = {event_dates.ym_key(y, m): 0 for y, m in window}
+    for year, month in window:
+        counts[event_dates.ym_key(year, month)] = len(
+            event_dates.upcoming_in_month(events, year, month, today)
+        )
+    return counts
+
+
+def default_month(now: dt.datetime | None = None) -> tuple[int, int]:
+    today = event_dates.kuching_today(resolve_now(now))
+    return today.year, today.month
 
 
 def sort_key(ev: dict):
     # Undated events sink to the bottom of their month.
-    return (ev.get("start_date") or "9999", ev["name"].lower())
+    return event_dates.sort_upcoming(ev)
 
 
 def meta_date(ev: dict) -> tuple[str, str | None]:
@@ -258,7 +283,49 @@ def card_destination(ev: dict) -> str | None:
     return ev.get("official_url") or ev.get("info_url") or None
 
 
-def render_card(ev: dict) -> str:
+def card_year_month(ev: dict, year: int | None = None, month: int | None = None) -> tuple[int, int]:
+    if year is not None and month is not None:
+        return year, month
+    if ev.get("start_date") and not ev.get("date_tbc"):
+        start = dt.date.fromisoformat(ev["start_date"])
+        return start.year, start.month
+    year_guess = event_dates.trailing_year(str(ev.get("id") or "")) or 0
+    return year_guess, int(ev.get("month") or 1)
+
+
+def card_data_attrs(ev: dict) -> str:
+    listed = " ".join(event_dates.ym_key(y, m) for y, m in event_dates.listed_year_months(ev))
+    last = event_dates.last_day(ev).isoformat()
+    tbc = "true" if ev.get("date_tbc") or not ev.get("start_date") else "false"
+    start = ev.get("start_date") or ""
+    end = ev.get("end_date") or ev.get("start_date") or last
+    tbc_year = ""
+    tbc_month = ""
+    if tbc == "true":
+        tbc_year = str(event_dates.tbc_year(ev)) if event_dates.trailing_year(str(ev.get("id") or "")) else ""
+        tbc_month = str(int(ev.get("month") or 0))
+    bits = [
+        f'data-event-id="{e(ev["id"])}"',
+        f'data-last-day="{e(last)}"',
+        f'data-start-date="{e(start)}"',
+        f'data-end-date="{e(end)}"',
+        f'data-date-tbc="{tbc}"',
+        f'data-listed="{e(listed)}"',
+    ]
+    if tbc_year:
+        bits.append(f'data-tbc-year="{e(tbc_year)}"')
+        bits.append(f'data-tbc-month="{e(tbc_month)}"')
+    return " ".join(bits)
+
+
+def render_card(
+    ev: dict,
+    *,
+    year: int | None = None,
+    month: int | None = None,
+    primary: tuple[int, int] | None = None,
+    hidden: bool = False,
+) -> str:
     text, iso = meta_date(ev)
     if iso:
         when = f'<time datetime="{e(iso)}">{e(text)}</time>'
@@ -282,8 +349,12 @@ def render_card(ev: dict) -> str:
     else:
         name = f'<h3 class="event-name">{e(ev["name"])}</h3>'
         interactive = ""
+    year, month = card_year_month(ev, year, month)
+    primary = primary or (year, month)
+    dom_id = event_dates.card_dom_id(ev["id"], year, month, primary)
+    hidden_attr = " hidden" if hidden else ""
     return f"""
-      <li class="event-card" id="{e(ev['id'])}"{f' data-event-type="{e(kind)}"' if kind else ""}{interactive}>
+      <li class="event-card" id="{e(dom_id)}"{interactive}{hidden_attr} {card_data_attrs(ev)}{f' data-event-type="{e(kind)}"' if kind else ""}>
         <p class="event-meta-row">
           {when}
           {pill}
@@ -295,35 +366,102 @@ def render_card(ev: dict) -> str:
       </li>"""
 
 
-def render_tabs(counts: dict[int, int], current: int) -> str:
+def render_tabs(counts: dict[str, int], current: tuple[int, int], window: list[tuple[int, int]]) -> str:
     out = []
-    for m in range(1, 13):
-        on = m == current
-        n = counts[m]
+    for year, month in window:
+        key = event_dates.ym_key(year, month)
+        on = (year, month) == current
+        n = counts[key]
         badge = f' <span class="category-filter-count" aria-hidden="true">{n}</span>' if n else ""
+        label = f"{FULL[month - 1]} {year}"
         out.append(
-            f'<button type="button" role="tab" id="tab-{m}" aria-controls="panel-{m}" '
+            f'<button type="button" role="tab" id="tab-{key}" aria-controls="panel-{key}" '
             f'class="category-filter-button{" is-active" if on else ""}" aria-selected="{str(on).lower()}" '
-            f'tabindex="{0 if on else -1}" data-m="{m}" aria-label="{FULL[m-1]}, {n} event{"" if n == 1 else "s"}">'
-            f'{M[m-1]}{badge}</button>')
+            f'tabindex="{0 if on else -1}" data-ym="{key}" data-m="{month}" data-y="{year}" '
+            f'aria-label="{label}, {n} event{"" if n == 1 else "s"}">'
+            f'{M[month - 1]} {year}{badge}</button>')
     return " ".join(out)
 
 
-def render_panels(events: list[dict], current: int) -> str:
+def render_panels(
+    events: list[dict],
+    current: tuple[int, int],
+    window: list[tuple[int, int]],
+    today: dt.date,
+) -> str:
     out = []
-    for m in range(1, 13):
-        items = sorted((x for x in events if int(x["month"]) == m), key=sort_key)
-        body = "".join(render_card(x) for x in items) or \
-            f'<li class="event-empty">No events listed for {FULL[m-1]} yet.</li>'
-        hidden = "" if m == current else " hidden"
-        out.append(f'<ol class="event-list" role="tabpanel" id="panel-{m}" aria-labelledby="tab-{m}" '
-                   f'data-panel="{m}"{hidden}>{body}\n    </ol>')
+    for year, month in window:
+        key = event_dates.ym_key(year, month)
+        items = event_dates.upcoming_in_month(events, year, month, today)
+        cards = []
+        for ev in items:
+            primary = event_dates.primary_home_month(ev, window) or (year, month)
+            cards.append(render_card(ev, year=year, month=month, primary=primary))
+        body = "".join(cards) or (
+            f'<li class="event-empty">No events listed for {FULL[month - 1]} {year} yet.</li>'
+        )
+        hidden = "" if (year, month) == current else " hidden"
+        out.append(
+            f'<ol class="event-list" role="tabpanel" id="panel-{key}" aria-labelledby="tab-{key}" '
+            f'data-panel="{key}" data-m="{month}" data-y="{year}"{hidden}>{body}\n    </ol>'
+        )
     return "\n    ".join(out)
+
+
+def catalog_script(events: list[dict]) -> str:
+    rows = []
+    for ev in events:
+        rows.append({
+            "id": ev["id"],
+            "last": event_dates.last_day(ev).isoformat(),
+            "listed": [event_dates.ym_key(y, m) for y, m in event_dates.listed_year_months(ev)],
+            "tbc": bool(ev.get("date_tbc") or not ev.get("start_date")),
+        })
+    payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+    return f'<script type="application/json" id="event-catalog">{payload}</script>'
+
+
+def render_past_groups(events: list[dict], today: dt.date, *, include_upcoming_hidden: bool) -> str:
+    groups_html = []
+    visible_ids = set()
+    for (year, month), items in event_dates.past_groups(events, today):
+        key = event_dates.ym_key(year, month)
+        cards = []
+        for ev in items:
+            visible_ids.add(ev["id"])
+            primary = (year, month)
+            cards.append(render_card(ev, year=year, month=month, primary=primary))
+        groups_html.append(
+            f'<section class="past-month" data-past-month="{key}" id="past-{key}">'
+            f'<h2 class="event-month-heading">{FULL[month - 1]} {year}</h2>'
+            f'<ol class="event-list">{"".join(cards)}\n    </ol></section>'
+        )
+    hidden_cards = []
+    if include_upcoming_hidden:
+        for ev in events:
+            if ev["id"] in visible_ids:
+                continue
+            last = event_dates.last_day(ev)
+            hidden_cards.append(
+                render_card(ev, year=last.year, month=last.month, primary=(last.year, last.month), hidden=True)
+            )
+    hidden_block = ""
+    if hidden_cards:
+        hidden_block = (
+            '<div class="past-upcoming-store" hidden data-past-store>'
+            f'<ol class="event-list">{"".join(hidden_cards)}\n    </ol></div>'
+        )
+    empty = ""
+    if not groups_html:
+        empty = '<p class="event-empty">No past events listed yet.</p>'
+    return "\n    ".join(groups_html) + empty + hidden_block
 
 
 def canonical_url(page: str) -> str:
     if page == "home":
         return f"{SITE_ORIGIN}/"
+    if page == "past":
+        return f"{SITE_ORIGIN}/past.html"
     if page == "about":
         return f"{SITE_ORIGIN}/about.html"
     if page == "404":
@@ -361,6 +499,10 @@ def render_head(
   <title>{title}</title>
   <script>
     document.documentElement.classList.add("js");
+    // Fail open if events.js never loads or throws before markReady.
+    window.setTimeout(function () {{
+      document.documentElement.classList.add("events-ready");
+    }}, 1500);
     const qsTheme = new URLSearchParams(location.search).get("theme");
     if (qsTheme) {{ try {{ localStorage.setItem("sarawak-theme", qsTheme); }} catch (e) {{}} }}
     try {{
@@ -383,30 +525,40 @@ def render_head(
 """
 
 
+def nav_hrefs(absolute: bool) -> tuple[str, str, str]:
+    home = "/" if absolute else "./"
+    past = "/past.html" if absolute else "past.html"
+    about = "/about.html" if absolute else "about.html"
+    return home, past, about
+
+
 def shell(page: str, title: str, desc: str, main: str, site: dict[str, str] | None = None) -> str:
     site = load_site() if site is None else site
     registry = analytics_registry()
     assert_site_ga_matches_registry(registry)
     absolute = page == "404"
-    # 404 must not mark Home or About as current (GitHub Pages serves it at any miss).
+    # 404 must not mark Home, Past or About as current (GitHub Pages serves it at any miss).
     if page == "home":
         active = "home"
+    elif page == "past":
+        active = "past"
     elif page == "about":
         active = "about"
     else:
         active = ""
     brand = site["title"]
-    home_href = "/" if absolute else "./"
-    about_href = "/about.html" if absolute else "about.html"
+    home_href, past_href, about_href = nav_hrefs(absolute)
     mark_dir = "/icons" if absolute else "icons"
+    nav_items = (
+        NavItem("home", home_href, "Home"),
+        NavItem("past", past_href, "Past"),
+        NavItem("about", about_href, "About"),
+    )
     header = kit_render_header(
         brand_title=brand,
         brand_href=home_href,
         active=active,
-        nav_items=(
-            NavItem("home", home_href, "Home"),
-            NavItem("about", about_href, "About"),
-        ),
+        nav_items=nav_items,
         mark_dir=mark_dir,
     )
     # Site-local BETA badge beside the kit brand link (not in kit; events-only).
@@ -420,10 +572,7 @@ def shell(page: str, title: str, desc: str, main: str, site: dict[str, str] | No
             brand_title=brand,
             brand_note=FOOTER_NOTE,
             active=active,
-            explore_items=(
-                NavItem("home", home_href, "Home"),
-                NavItem("about", about_href, "About"),
-            ),
+            explore_items=nav_items,
             credit_html=FOOTER_CREDIT,
             fleet_site="events",
             layout="column_stacks",
@@ -451,6 +600,7 @@ def shell(page: str, title: str, desc: str, main: str, site: dict[str, str] | No
         + "\n</body>\n</html>\n"
     )
 
+
 def updated_html(now: dt.datetime) -> str:
     d = now.astimezone(MYT)
     return (f'<p class="updated"><span class="updated-label">Last updated</span> '
@@ -458,32 +608,61 @@ def updated_html(now: dt.datetime) -> str:
 
 
 def render_index(events: list[dict], now: dt.datetime | None = None) -> str:
-    now = now or dt.datetime.now(MYT)
+    now = resolve_now(now)
+    today = event_dates.kuching_today(now)
     site = load_site()
-    cur = default_month(now)
-    counts = month_counts(events)
+    window = event_dates.upcoming_window(today, events)
+    cur = (today.year, today.month)
+    counts = window_counts(events, window, today)
+    heading = f"{FULL[cur[1] - 1]} {cur[0]}"
     # Live home meta is description without its trailing period, plus ", listed by month."
     meta_desc = f"{site['description'].rstrip('.')}, listed by month."
-    main = f"""  <main id="content">
+    main = f"""  <main id="content" data-events-root data-page="home" data-build-date="{today.isoformat()}">
     <header class="brief">
       <h1>{e(site["tagline"])}</h1>
       <p class="brief-deck">{e(site["description"])}</p>
       {updated_html(now)}
+      <p class="events-page-link"><a href="past.html">Past events</a></p>
     </header>
     <section class="category-filter month-filter" aria-labelledby="month-filter-title">
       <p class="category-filter-title" id="month-filter-title">Browse by month</p>
       <div class="category-filter-scroll" data-category-scroll>
-        <div class="category-filter-options" data-months role="tablist" aria-label="Months">{render_tabs(counts, cur)}</div>
+        <div class="category-filter-options" data-months role="tablist" aria-label="Months">{render_tabs(counts, cur, window)}</div>
       </div>
     </section>
-    <h2 class="event-month-heading" data-month-heading>{FULL[cur-1]} {YEAR}</h2>
-    {render_panels(events, cur)}
+    <h2 class="event-month-heading" data-month-heading>{heading}</h2>
+    <div data-panels>
+    {render_panels(events, cur, window, today)}
+    </div>
+    {catalog_script(events)}
   </main>
 """
     return shell("home", "Events Sarawak", meta_desc, main, site)
 
 
+def render_past(events: list[dict], now: dt.datetime | None = None) -> str:
+    now = resolve_now(now)
+    today = event_dates.kuching_today(now)
+    site = load_site()
+    meta_desc = "Past festivals, sports, cultural events and concerts across Sarawak."
+    main = f"""  <main id="content" data-events-root data-page="past" data-build-date="{today.isoformat()}">
+    <header class="brief">
+      <h1>Past events</h1>
+      <p class="brief-deck">Events that have already ended, newest month first.</p>
+      {updated_html(now)}
+      <p class="events-page-link"><a href="./">Upcoming events</a></p>
+    </header>
+    <div data-past-groups>
+    {render_past_groups(events, today, include_upcoming_hidden=True)}
+    </div>
+    {catalog_script(events)}
+  </main>
+"""
+    return shell("past", "Past events · Events Sarawak", meta_desc, main, site)
+
+
 def render_about(events: list[dict], now: dt.datetime | None = None) -> str:
+    del events, now
     site = load_site()
     about_meta = f"About {site['title']}, an independent listing of events across Sarawak."
     main = f"""  <main id="content">
@@ -494,6 +673,7 @@ def render_about(events: list[dict], now: dt.datetime | None = None) -> str:
     <div class="event-list about-body">
       <p>{e(site["title"])} lists festivals, sports events, regattas, concerts and cultural celebrations happening around Sarawak, one month at a time. Each listing gives the date, the town (or the division when no town is set), the venue and a short factual description.</p>
       <p>When a date has not been fixed, the listing shows it as TBC.</p>
+      <p>Ended events move to the <a href="past.html">past events</a> page the day after their last day.</p>
       <p><strong>{NOTE}</strong> Events can be moved, postponed or cancelled at short notice.</p>
       <p>This is an independent site and is not affiliated with the Sarawak Government.</p>
 {render_fleet_network_section()}
@@ -527,7 +707,7 @@ def render_robots() -> str:
 def render_sitemap(events: list[dict] | None = None, now: dt.datetime | None = None) -> str:
     events = events if events is not None else load_events()
     lastmod = sitemap_lastmod(events, now)
-    urls = (f"{SITE_ORIGIN}/", f"{SITE_ORIGIN}/about.html")
+    urls = (f"{SITE_ORIGIN}/", f"{SITE_ORIGIN}/past.html", f"{SITE_ORIGIN}/about.html")
     entries = "\n".join(
         f"  <url>\n    <loc>{e(url)}</loc>\n    <lastmod>{lastmod}</lastmod>\n  </url>"
         for url in urls
@@ -542,10 +722,12 @@ def render_sitemap(events: list[dict] | None = None, now: dt.datetime | None = N
 
 def build(out: Path = DIST, now: dt.datetime | None = None) -> Path:
     events = load_events()
+    now = resolve_now(now)
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SITE, out)
     (out / "index.html").write_text(render_index(events, now), encoding="utf-8")
+    (out / "past.html").write_text(render_past(events, now), encoding="utf-8")
     (out / "about.html").write_text(render_about(events, now), encoding="utf-8")
     (out / "404.html").write_text(render_404(events, now), encoding="utf-8")
     (out / "robots.txt").write_text(render_robots(), encoding="utf-8")

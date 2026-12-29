@@ -72,7 +72,7 @@ Read `AGENTS.md`, this contract, `docs/schema.md`, `data/sources.json`, `automat
 1. `python3 scripts/validate.py`
 2. `python3 -m unittest discover -s tests -v`
 3. `python3 scripts/build.py`
-4. Preview `dist/` (`python3 -m http.server 4173 -d dist`). Check that the new event shows under the right month tab, tab counts updated, light and dark, phone and desktop, and that no contact or source text appears on cards.
+4. Preview `dist/` (`python3 -m http.server 4173 -d dist`). Check that the new event shows under the right upcoming month tab (with year), tab counts updated, past events stay on `past.html`, light and dark, phone and desktop, and that no contact or source text appears on cards.
 5. `git diff --check` and inspect staged paths (only the approved paths).
 
 Any failure blocks publication.

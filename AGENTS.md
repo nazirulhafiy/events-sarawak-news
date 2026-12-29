@@ -4,7 +4,10 @@
 This repo is a dependency-free static site listing events across
 Sarawak by month. **Live**: https://events.sarawak.news
 (GitHub Pages via `.github/workflows/build.yml` on `nazirulhafiy/events-sarawak-news`).
-No further DNS, custom domain or hub link without Nazirul's explicit approval.
+Home shows upcoming months from the current Asia/Kuching month. Ended events
+live on `past.html`. With JavaScript on, both pages follow the visitor's
+Kuching date without a rebuild. No further DNS, custom domain or hub link
+without Nazirul's explicit approval.
 
 - `data/site.json`: site `title`, `tagline`, `description`, `about_lead`, and GA4 id (single source of truth for public wording; GA4 must match `data/analytics.json`).
 - `data/analytics.json`: kit-shaped analytics registry (`sn_internal`, hosts, GA4, CF token).
@@ -14,6 +17,7 @@ No further DNS, custom domain or hub link without Nazirul's explicit approval.
 - `data/sources.json`: public source pages watched for discovery.
 - `scripts/events_lib.py`: schema validation, normalisation and dedupe.
 - `scripts/discover.py`, `scripts/queue.py`, `scripts/publish.py`, `scripts/validate.py`: the pipeline (`docs/automation.md`).
+- `scripts/event_dates.py`: Asia/Kuching upcoming/past rules and the month window.
 - `scripts/build.py`: renders `dist/` (imports fleet chrome from `kit/`).
 - `site/`: shared sarawak.news shell assets plus `events.css`/`events.js`.
 - `.github/workflows/`: GitHub Actions workflows (`build.yml`, `discover.yml`).
