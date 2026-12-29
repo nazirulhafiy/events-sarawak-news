@@ -38,6 +38,14 @@
 
 .month-filter { margin-bottom: 10px; }
 .event-month-heading { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.events-page-link { margin: 10px 0 0; }
+.events-page-link a { color: var(--ink); font-weight: 700; }
+.past-month { margin: 0 0 28px; }
+.past-month .event-month-heading { margin-top: 8px; }
+/* Hide the listing until JS applies the visitor's Kuching date, so a stale
+   build cannot flash ended cards or expose them to assistive tech. No-JS
+   visitors never get html.js, so the build-time HTML stays visible. */
+html.js:not(.events-ready) [data-events-root] { visibility: hidden; }
 .event-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .event-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .event-meta-row {
@@ -81,6 +89,8 @@
 .event-empty { padding: 36px 20px; border: 1px dashed var(--line); border-radius: 14px; text-align: center; color: var(--muted); }
 .event-month-heading, .event-list { max-width: 760px; margin-left: auto; margin-right: auto; }
 .event-list[hidden] { display: none; }
+.event-card[hidden] { display: none; }
+.past-upcoming-store { display: none; }
 .about-body { display: block; }
 /* Whole-card control when a destination URL exists (ai.sarawak.news .story-card). */
 .event-card:has(.event-link) {

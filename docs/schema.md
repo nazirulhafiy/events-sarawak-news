@@ -18,8 +18,8 @@ Files that hold schema records:
 | `name` | string | yes | Event name as the organiser or source states it. |
 | `start_date` | `YYYY-MM-DD` or null | unless `date_tbc` | First day. |
 | `end_date` | `YYYY-MM-DD` or null | no | Last day, null for one-day events. Must be on or after `start_date`. |
-| `date_tbc` | bool | yes | `true` when no fixed date is known. The card shows **TBC** and the event sorts last in its month. |
-| `month` | int 1-12 | yes | The tab the event lists under. Equals the month of `start_date` when a date is known. |
+| `date_tbc` | bool | yes | `true` when no fixed date is known. The card shows **TBC** and the event sorts last in its month. The year comes from the trailing year in `id`; validation fails if that year is missing. The event stays upcoming through the last day of that month. |
+| `month` | int 1-12 | yes | Start month when a date is known (`start_date`'s month). Undated events use this as their listed month. Home also lists a dated event in every later month it still runs in. |
 | `venue` | string or null | no | Null renders as "{town} (venue to be confirmed)". |
 | `town` | string | yes | |
 | `division` | enum | yes | One of the 12 divisions: Betong, Bintulu, Kapit, Kuching, Limbang, Miri, Mukah, Samarahan, Sarikei, Serian, Sibu, Sri Aman. |

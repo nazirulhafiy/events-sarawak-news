@@ -44,6 +44,6 @@ Analytics or domain changes are out of scope for routine content runs (`docs/run
 ```bash
 python3 scripts/validate.py
 python3 -m unittest discover -s tests -v
-python3 scripts/build.py
+python3 scripts/build.py                 # -> dist/ (index.html, past.html, about.html)
 python3 -m http.server 4173 -d dist
 ```

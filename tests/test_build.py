@@ -51,27 +51,44 @@ class RenderTests(unittest.TestCase):
     def test_default_month_uses_myt(self):
         # 16:30 UTC on 31 Oct is already 1 Nov in Kuching.
         utc = dt.datetime(2026, 10, 31, 16, 30, tzinfo=dt.timezone.utc)
-        self.assertEqual(build.default_month(utc), 11)
-        self.assertEqual(build.default_month(dt.datetime(2025, 6, 1, tzinfo=MYT)), 1)
-        self.assertEqual(build.default_month(dt.datetime(2027, 6, 1, tzinfo=MYT)), 12)
+        self.assertEqual(build.default_month(utc), (2026, 11))
+        self.assertEqual(build.default_month(dt.datetime(2025, 6, 1, tzinfo=MYT)), (2025, 6))
+        self.assertEqual(build.default_month(dt.datetime(2027, 6, 1, tzinfo=MYT)), (2027, 6))
+        # UTC/Kuching midnight: 16:00 UTC on 31 Dec is already 1 Jan in Kuching.
+        self.assertEqual(
+            build.default_month(dt.datetime(2026, 12, 31, 16, 0, tzinfo=dt.timezone.utc)),
+            (2027, 1),
+        )
+        self.assertEqual(
+            build.default_month(dt.datetime(2026, 12, 31, 15, 59, tzinfo=dt.timezone.utc)),
+            (2026, 12),
+        )
 
     def test_tabs_have_counts_and_current_selected(self):
         tabs = re.findall(r'<button type="button" role="tab".*?</button>', self.html)
-        self.assertEqual(len(tabs), 12)
-        self.assertIn('aria-selected="true"', tabs[9])
-        self.assertIn('>Oct <span class="category-filter-count" aria-hidden="true">11</span>', tabs[9])
+        self.assertGreaterEqual(len(tabs), 12)
+        self.assertIn('aria-selected="true"', tabs[0])
+        self.assertIn('data-ym="2026-10"', tabs[0])
+        self.assertIn('>Oct 2026 <span class="category-filter-count" aria-hidden="true">9</span>', tabs[0])
+        self.assertIn('aria-label="October 2026, 9 events"', tabs[0])
         self.assertEqual(sum('aria-selected="true"' in t for t in tabs), 1)
+        self.assertIn("2027", self.html)
+        self.assertIn('data-month-heading>October 2026</h2>', self.html)
 
     def test_only_current_panel_visible(self):
-        panels = re.findall(r'<ol class="event-list"[^>]*>', self.html)
-        self.assertEqual(len(panels), 12)
+        panels = re.findall(r'<ol class="event-list"[^>]*data-panel="[^"]+"[^>]*>', self.html)
+        self.assertGreaterEqual(len(panels), 12)
         visible = [p for p in panels if " hidden" not in p]
         self.assertEqual(len(visible), 1)
-        self.assertIn('data-panel="10"', visible[0])
+        self.assertIn('data-panel="2026-10"', visible[0])
 
     def test_all_events_rendered(self):
-        self.assertEqual(self.html.count('class="event-card"'), 172)
-        self.assertEqual(self.html.count('class="event-type"'), 172)
+        # Home lists upcoming cards only; a running multi-month event is copied
+        # into every listed month, so the card count can exceed unique events.
+        self.assertEqual(self.html.count('class="event-card"'), 96)
+        self.assertEqual(self.html.count('class="event-type"'), 96)
+        past = build.render_past(self.events, self.now)
+        self.assertEqual(past.count('class="event-card"'), 172)
 
     def test_no_event_note_or_division_filter(self):
         self.assertNotIn('class="event-note"', self.html)
@@ -129,7 +146,7 @@ class RenderTests(unittest.TestCase):
             ("concert", "Concert"),
         ):
             self.assertIn(f'href="/?event_type={kind}">{label}</a>', self.html)
-        self.assertEqual(self.html.count('data-event-type="'), 172)
+        self.assertEqual(self.html.count('data-event-type="'), 96)
         about = build.render_about(self.events, self.now)
         self.assertIn('href="/?event_type=festival">Festival</a>', about)
         self.assertIn(
@@ -275,7 +292,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn('class="event-type">sports<', typed)
         self.assertIn('class="event-place-label">Kuching<', typed)
         fallback = build.render_card({
-            "id": "y", "name": "Undated", "month": 5,
+            "id": "undated-miri-walk-2026", "name": "Undated", "month": 5,
             "start_date": None, "end_date": None, "date_tbc": True,
             "summary": "Date not fixed.", "venue": "", "town": "", "division": "Miri",
         })
@@ -329,17 +346,9 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn(".event-card:hover {", css)
         self.assertNotIn("Official site", self.html)
         self.assertNotIn("More information", self.html)
-        self.assertEqual(self.html.count('class="event-link"'), 84)
-        self.assertIn(
-            'href="https://suarasarawak.my/festival-kucing-antarabangsa-bakal-berlangsung-oktober-ini/"',
-            self.html,
-        )
+        self.assertEqual(self.html.count('class="event-link"'), 96)
         self.assertIn(
             'href="https://suarasarawak.my/muaythai-piala-premier-sarawak-2026-pertembungan-300-peserta-di-bintulu/"',
-            self.html,
-        )
-        self.assertIn(
-            'href="https://suarasarawak.my/karnival-siburan-platform-ketengah-produk-budaya-tempatan/"',
             self.html,
         )
         self.assertIn('href="https://www.santubongtrail.com/"', self.html)
@@ -350,7 +359,16 @@ class RenderTests(unittest.TestCase):
         )
         self.assertNotIn("Suara Sarawak", self.html)
         self.assertNotIn("Borneo Post", self.html)
-        cat = self.html.split('id="kuching-international-cat-festival-2026"', 1)[1].split("</li>", 1)[0]
+        past = build.render_past(self.events, self.now)
+        self.assertIn(
+            'href="https://suarasarawak.my/festival-kucing-antarabangsa-bakal-berlangsung-oktober-ini/"',
+            past,
+        )
+        self.assertIn(
+            'href="https://suarasarawak.my/karnival-siburan-platform-ketengah-produk-budaya-tempatan/"',
+            past,
+        )
+        cat = past.split('id="kuching-international-cat-festival-2026"', 1)[1].split("</li>", 1)[0]
         self.assertIn('class="event-link"', cat)
         self.assertNotIn("More information", cat)
         self.assertNotIn("Official site", cat)
@@ -358,10 +376,15 @@ class RenderTests(unittest.TestCase):
     def test_undated_sorted_last(self):
         may = sorted([e for e in self.events if e["month"] == 5], key=build.sort_key)
         self.assertEqual(may[-1]["id"], "bukit-sadok-expedition-2026")
+        may_now = dt.datetime(2026, 5, 15, 12, 0, tzinfo=MYT)
+        html = build.render_index(self.events, may_now)
+        panel = html.split('id="panel-2026-05"', 1)[1].split("</ol>", 1)[0]
+        ids = re.findall(r'data-event-id="([^"]+)"', panel)
+        self.assertEqual(ids[-1], "bukit-sadok-expedition-2026")
 
     def test_escaping(self):
-        card = build.render_card({"id": "x", "name": "A <b>&", "month": 1, "start_date": None, "end_date": None,
-                                  "summary": "", "venue": "", "town": "<i>", "division": "", "organiser": ""})
+        card = build.render_card({"id": "escaped-undated-2026", "name": "A <b>&", "month": 1, "start_date": None, "end_date": None,
+                                  "date_tbc": True, "summary": "", "venue": "", "town": "<i>", "division": "", "organiser": ""})
         self.assertIn("A &lt;b&gt;&amp;", card)
         self.assertIn("&lt;i&gt;", card)
         self.assertNotIn("event-place-label\"><i>", card)
@@ -381,6 +404,7 @@ class RenderTests(unittest.TestCase):
             out = build.build(Path(d) / "dist", self.now)
             for f in (
                 "index.html",
+                "past.html",
                 "about.html",
                 "style.css",
                 "events.css",
@@ -409,8 +433,9 @@ class RenderTests(unittest.TestCase):
             self.assertNotIn("noindex", robots)
             sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
             self.assertIn("<loc>https://events.sarawak.news/</loc>", sitemap)
+            self.assertIn("<loc>https://events.sarawak.news/past.html</loc>", sitemap)
             self.assertIn("<loc>https://events.sarawak.news/about.html</loc>", sitemap)
-            self.assertEqual(sitemap.count("<url>"), 2)
+            self.assertEqual(sitemap.count("<url>"), 3)
             expected_lastmod = build.sitemap_lastmod(self.events, self.now)
             self.assertIn(f"<lastmod>{expected_lastmod}</lastmod>", sitemap)
             self.assertNotIn("404.html", sitemap)
@@ -428,8 +453,13 @@ class RenderTests(unittest.TestCase):
             self.assertNotIn("pcds2030", about.lower())
             canonicals = {
                 "index.html": "https://events.sarawak.news/",
+                "past.html": "https://events.sarawak.news/past.html",
                 "about.html": "https://events.sarawak.news/about.html",
             }
+            past = (out / "past.html").read_text(encoding="utf-8")
+            self.assertIn("<h1>Past events</h1>", past)
+            self.assertIn('href="./">Upcoming events</a>', past)
+            self.assertIn('content="index,follow"', past.partition("</head>")[0])
             for name, canonical in canonicals.items():
                 page = (out / name).read_text(encoding="utf-8")
                 head, _, _ = page.partition("</head>")
@@ -486,6 +516,7 @@ class RenderTests(unittest.TestCase):
             self.assertIn('src="/icons/nav-mark-transparent.svg"', not_found)
             self.assertIn('src="/icons/nav-mark-transparent-dark.svg"', not_found)
             self.assertIn('href="/"', not_found)
+            self.assertIn('href="/past.html"', not_found)
             self.assertIn('href="/about.html"', not_found)
             self.assertIn("Back to home", not_found)
             self.assertIn(
